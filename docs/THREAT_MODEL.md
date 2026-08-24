@@ -1,45 +1,47 @@
 # Threat model
 
-## Protected assets
+## Protected by the reference implementation
 
-- memory plaintext;
-- cross-tenant isolation;
-- semantic geometry;
-- packet integrity and replay proof;
-- historical validity and provenance;
-- client capabilities.
+- plaintext title, body, source locator, and user metadata at rest;
+- accidental cross-client and cross-scope disclosure;
+- record substitution through reused stable IDs;
+- ciphertext modification through AES-GCM authentication;
+- interior snapshot modification through full-snapshot fingerprint verification;
+- silent promotion of a derived summary over represented primary evidence;
+- unsupported history being supplied as if it were evidence.
 
-## Defenses
+## Security boundaries
 
-### Explicit identity
+### Client identity
 
-No client inherits a privileged default. Missing identity fails closed.
+Every operation requires a named client grant. Missing identities fail closed. A deployment should bind this identity at its trusted process or gateway; accepting a privileged `clientId` directly from model output would defeat the boundary.
 
-### Scope before decryption
+### Scope before plaintext
 
-The client grant is checked before candidate formation. Edges may not cross
-privacy scopes. Snapshot, write, and link permissions are independent.
+The compiler checks the requested scope before it forms candidates. Links cannot cross scopes. Write, link, and snapshot rights are distinct.
 
-### Encrypted evidence
+### Encrypted payload
 
-Memory bodies use AES-256-GCM with record ID and scope as additional
-authenticated data. Search terms use purpose-separated HMAC digests. A
-production semantic transform must be keyed, versioned, and fingerprinted.
+AES-256-GCM protects the complete memory payload. The memory ID and scope are additional authenticated data. Purpose-separated HMACs provide content identity and blind lexical terms.
 
-### Provenance over fluency
+The database can still observe equality and frequency among blind terms. Record IDs, scope labels, event times, types, status, payload size, and graph topology are metadata in the reference design.
 
-Generated summaries remain derived records with source edges. They are not
-allowed to silently become primary evidence.
+### Evidence authority
 
-### Replay integrity
+A generated or transformed record remains derived. It does not become primary merely because it is fluent or similar to the query. Current and superseded states remain explicit.
 
-Snapshots bind ledger rows, semantic-vector authority, edges, grants, compiler
-artifacts, schema, runtime, and retrieval index configuration. Context packs
-bind the query hash, selected evidence, order, budget, and compiler version.
+### Packet and snapshot integrity
 
-## Explicit non-goals
+Context packets bind their inputs and selection into a fingerprint. Snapshots bind every included ciphertext row, relation, grant, and compiler version. Restore verifies the snapshot before loading it.
 
-- Protecting plaintext after an authorized model client receives its packet.
-- Claiming deterministic downstream reasoning.
-- Treating embedding similarity as proof.
-- Automatically converting model output into authoritative memory.
+## Outside the boundary
+
+- plaintext after an authorized client receives its packet;
+- a compromised application process holding the root key;
+- plaintext source archives stored outside Memory Authority;
+- deterministic model reasoning or deterministic prose;
+- semantic similarity as proof of a fact;
+- automatic trust in model-generated memories;
+- denial-of-service protection for the small public demo.
+
+See [SECURITY.md](../SECURITY.md) for reporting instructions and the public-demo deployment boundary.

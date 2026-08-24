@@ -6,6 +6,7 @@ import type {
   EncryptedSnapshot,
   MemoryEdge,
   MemoryInput,
+  MemoryPayload,
   StoredMemory,
 } from "./types";
 
@@ -31,6 +32,16 @@ function scopeMatches(scope: string, grant: string): boolean {
   return scope === grant;
 }
 
+function scopePatternsOverlap(left: string, right: string): boolean {
+  const leftPrefix = left.endsWith("/*") ? left.slice(0, -1) : left;
+  const rightPrefix = right.endsWith("/*") ? right.slice(0, -1) : right;
+  return leftPrefix.startsWith(rightPrefix) || rightPrefix.startsWith(leftPrefix);
+}
+
+function snapshotFingerprint(snapshot: Omit<EncryptedSnapshot, "ledgerFingerprint">): string {
+  return sha256(canonical(snapshot));
+}
+
 export class MemoryAuthority {
   private readonly key: Buffer;
   private readonly memories = new Map<string, StoredMemory>();
@@ -50,16 +61,34 @@ export class MemoryAuthority {
   admit(input: MemoryInput, clientId: string): string {
     const grant = this.requireGrant(clientId, input.scope, "write");
     if (!grant.canWrite) throw new Error(`client ${clientId} cannot write`);
+    if (this.memories.has(input.id)) {
+      throw new Error(`memory ${input.id} already exists; append a new revision instead`);
+    }
     const aad = `${input.id}\0${input.scope}`;
-    const sealed = encrypt(this.key, input.text, aad);
-    const { text, ...safeInput } = input;
+    const payload: MemoryPayload = {
+      title: input.title,
+      text: input.text,
+      source: input.source,
+      ...(input.metadata ? { metadata: input.metadata } : {}),
+    };
+    const sealed = encrypt(this.key, canonical(payload), aad);
+    const safeInput = {
+      id: input.id,
+      scope: input.scope,
+      type: input.type,
+      eventTime: input.eventTime,
+      ...(input.status ? { status: input.status } : {}),
+      ...(input.primaryEvidence !== undefined ? { primaryEvidence: input.primaryEvidence } : {}),
+      ...(input.validFrom ? { validFrom: input.validFrom } : {}),
+      ...(input.validUntil ? { validUntil: input.validUntil } : {}),
+    };
     this.memories.set(input.id, {
       ...safeInput,
       ...sealed,
       status: input.status ?? "active",
       primaryEvidence: input.primaryEvidence ?? false,
-      contentHash: hmac(this.key, "content", text),
-      tokenDigests: blindTokens(this.key, text),
+      contentHash: hmac(this.key, "content", input.text),
+      tokenDigests: blindTokens(this.key, `${input.title} ${input.text}`),
     });
     return input.id;
   }
@@ -134,6 +163,13 @@ export class MemoryAuthority {
         : "contextual";
     const packed = support === "unsupported" ? [] : selected;
     const queryHash = hmac(this.key, "query", query);
+    const candidateAudit = candidates.map(candidate => ({
+      ...candidate,
+      score: round(candidate.score),
+      components: Object.fromEntries(
+        Object.entries(candidate.components).map(([key, value]) => [key, round(value)]),
+      ) as Candidate["components"],
+    }));
     const packetCore = {
       compilerVersion: COMPILER_VERSION,
       clientId,
@@ -149,6 +185,7 @@ export class MemoryAuthority {
           Object.entries(candidate.components).map(([key, value]) => [key, round(value)]),
         ) as Candidate["components"],
       })),
+      candidateAudit,
       trace: [
         `grant verified: ${clientId} → ${scope}`,
         `${candidates.length} candidates formed from blind lexical index + graph`,
@@ -175,13 +212,18 @@ export class MemoryAuthority {
       .filter(edge => ids.has(edge.source) && ids.has(edge.target))
       .sort((a, b) => a.id.localeCompare(b.id));
     const grants = [...this.grants.values()]
-      .filter(item => item.scopes.some(scope => grant.scopes.includes(scope)))
+      .filter(item => item.scopes.some(scope =>
+        grant.scopes.some(allowed => scopePatternsOverlap(scope, allowed))))
       .sort((a, b) => a.clientId.localeCompare(b.clientId));
     const core = { version: COMPILER_VERSION, memories, edges, grants };
-    return { ...core, ledgerFingerprint: sha256(canonical(core)) };
+    return { ...core, ledgerFingerprint: snapshotFingerprint(core) };
   }
 
   static restore(key: Buffer, snapshot: EncryptedSnapshot): MemoryAuthority {
+    const { ledgerFingerprint, ...core } = snapshot;
+    if (snapshotFingerprint(core) !== ledgerFingerprint) {
+      throw new Error("snapshot integrity check failed");
+    }
     const authority = new MemoryAuthority(key, snapshot.grants);
     snapshot.memories.forEach(memory => authority.memories.set(memory.id, { ...memory }));
     snapshot.edges.forEach(edge => authority.edges.set(edge.id, { ...edge }));
@@ -189,8 +231,8 @@ export class MemoryAuthority {
   }
 
   private score(memory: StoredMemory, queryTokens: string[], graph: number, asOf: number): Candidate {
-    const text = decrypt(this.key, memory, `${memory.id}\0${memory.scope}`);
-    const tokens = new Set(tokenize(`${memory.title} ${text}`));
+    const payload = this.decryptPayload(memory);
+    const tokens = new Set(tokenize(`${payload.title} ${payload.text}`));
     const overlap = queryTokens.filter(token => tokens.has(token)).length;
     const lexical = overlap / Math.max(1, queryTokens.length);
     const authority = memory.primaryEvidence ? 1 : 0.48;
@@ -204,10 +246,10 @@ export class MemoryAuthority {
     if (memory.status === "superseded") reasons.push("historical: superseded");
     return {
       memoryId: memory.id,
-      title: memory.title,
+      title: payload.title,
       type: memory.type,
-      text,
-      source: memory.source,
+      text: payload.text,
+      source: payload.source,
       eventTime: memory.eventTime,
       scope: memory.scope,
       score: total,
@@ -215,6 +257,15 @@ export class MemoryAuthority {
       reasons,
       selected: false,
     };
+  }
+
+  private decryptPayload(memory: StoredMemory): MemoryPayload {
+    const plaintext = decrypt(this.key, memory, `${memory.id}\0${memory.scope}`);
+    const payload = JSON.parse(plaintext) as Partial<MemoryPayload>;
+    if (typeof payload.title !== "string" || typeof payload.text !== "string" || typeof payload.source !== "string") {
+      throw new Error(`memory ${memory.id} has an invalid encrypted payload`);
+    }
+    return payload as MemoryPayload;
   }
 
   private requireGrant(clientId: string, scope: string, operation: string): ClientGrant {

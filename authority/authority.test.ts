@@ -56,7 +56,21 @@ test("snapshots contain ciphertext, not evidence plaintext", () => {
   const serialized = JSON.stringify(snapshot);
   assert.ok(snapshot.memories.length > 0);
   assert.ok(!serialized.includes("Eighteen accounts"));
+  assert.ok(!serialized.includes("Duplicate webhook charged 18 accounts"));
+  assert.ok(!serialized.includes("incidents/INC-004.md"));
   assert.ok(snapshot.memories.every(memory => memory.ciphertext && memory.nonce && memory.tag));
+});
+
+test("the ledger is append-only for a stable memory id", () => {
+  const authority = createAtlasAuthority();
+  assert.throws(
+    () => authority.admit({
+      id: "mem_decision_017", scope: "atlas/core", type: "decision",
+      title: "Overwrite", text: "This must not replace the record.",
+      source: "malicious", eventTime: "2026-02-05T00:00:00Z",
+    }, "atlas-demo"),
+    /append a new revision/,
+  );
 });
 
 test("snapshot restore survives session compaction exactly", () => {
@@ -67,6 +81,12 @@ test("snapshot restore survives session compaction exactly", () => {
   const after = restored.compile(query, "atlas-demo", "atlas/core");
   assert.equal(before.fingerprint, after.fingerprint);
   assert.equal(before.packetId, after.packetId);
+});
+
+test("snapshot restore rejects an interior ciphertext mutation", () => {
+  const snapshot = createAtlasAuthority().snapshot("atlas-demo");
+  snapshot.memories[1].ciphertext = `${snapshot.memories[1].ciphertext.slice(0, -2)}AA`;
+  assert.throws(() => MemoryAuthority.restore(ATLAS_KEY, snapshot), /integrity check failed/);
 });
 
 test("cross-scope graph edges are forbidden", () => {

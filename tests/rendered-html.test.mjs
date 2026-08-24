@@ -18,9 +18,9 @@ test("server-renders the complete Memory Authority demo", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
   const html = await response.text();
   assert.match(html, /Memory Authority/);
-  assert.match(html, /Memory decisions outside the model/);
-  assert.match(html, /Ask the synthetic history anything/);
-  assert.match(html, /synthetic demo only/i);
+  assert.match(html, /Give the model evidence, not a pile of search results/);
+  assert.match(html, /Inspect one compilation end to end/);
+  assert.match(html, /synthetic public data/i);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
 });
 
@@ -42,6 +42,9 @@ test("interactive route runs the real authority and replays deterministically", 
   assert.equal(first.body.packet.fingerprint, second.body.packet.fingerprint);
   assert.equal(first.body.packet.packetId, second.body.packet.packetId);
   assert.equal(first.body.replayVerified, true);
+  assert.equal(first.body.restoreVerified, true);
+  assert.ok(first.body.packet.candidateAudit.some(memory =>
+    memory.memoryId === "mem_summary_012" && memory.selected === false));
 });
 
 test("interactive route abstains and denies before retrieval", async () => {
@@ -57,5 +60,6 @@ test("interactive route abstains and denies before retrieval", async () => {
   assert.equal(denied.body.packet.support, "denied");
   assert.equal(denied.body.packet.candidates, 0);
   assert.deepEqual(denied.body.packet.memories, []);
+  assert.deepEqual(denied.body.packet.candidateAudit, []);
   assert.match(denied.body.packet.trace.join(" "), /zero evidence decrypted/);
 });

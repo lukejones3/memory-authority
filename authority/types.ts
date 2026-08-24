@@ -24,7 +24,14 @@ export interface MemoryInput {
   metadata?: Record<string, unknown>;
 }
 
-export interface StoredMemory extends Omit<MemoryInput, "text"> {
+export interface MemoryPayload {
+  title: string;
+  text: string;
+  source: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface StoredMemory extends Omit<MemoryInput, "title" | "text" | "source" | "metadata"> {
   status: MemoryStatus;
   primaryEvidence: boolean;
   nonce: string;
@@ -90,6 +97,7 @@ export interface ContextPacket {
   budget: { limit: number; used: number };
   candidates: number;
   memories: Candidate[];
+  candidateAudit: Candidate[];
   trace: string[];
 }
 

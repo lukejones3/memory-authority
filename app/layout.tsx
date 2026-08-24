@@ -7,21 +7,21 @@ const mono = Geist_Mono({ variable: "--font-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://memory-authority.ljjones31.chatgpt.site"),
-  title: "Memory Authority — Deterministic memory outside the model",
+  title: "Memory Authority — Evidence before inference",
   description:
-    "A model-independent encrypted memory authority that compiles provenance-bearing evidence before inference.",
-  icons: { icon: "/og.png", shortcut: "/og.png" },
+    "An encrypted context compiler that selects, scopes, audits, and fingerprints the evidence supplied to a model.",
+  icons: { icon: "/icon.svg", shortcut: "/icon.svg" },
   openGraph: {
     title: "Memory Authority",
-    description: "Memory belongs outside the model.",
+    description: "Give the model evidence, not a pile of search results.",
     type: "website",
-    images: [{ url: "/og.png", width: 1792, height: 909, alt: "Memory Authority — memory belongs outside the model" }],
+    images: [{ url: "/memory-authority-preview.png", width: 1731, height: 909, alt: "Evidence records passing through an authority boundary into a bounded context packet" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Memory Authority",
-    description: "Evidence before inference. Memory outside the model.",
-    images: ["/og.png"],
+    description: "Give the model evidence, not a pile of search results.",
+    images: ["/memory-authority-preview.png"],
   },
 };
 
