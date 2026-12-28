@@ -156,7 +156,7 @@ export class MemoryAuthority {
       used += size;
     }
 
-    const support = selected.length === 0
+    const support: ContextPacket["support"] = selected.length === 0
       ? "unsupported"
       : selected[0].score >= 0.58
         ? "supported"

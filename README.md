@@ -1,26 +1,22 @@
 # Memory Authority
 
-I got tired of AI finding something that sounded relevant and treating it as the truth.
+[Try the billing example](https://memory-authority.ljjones31.chatgpt.site/) · [More projects by Luke Jones](https://luke-jones.ljjones31.chatgpt.site/)
 
-Memory Authority decides what evidence an AI receives before it answers. If an earlier code change caused a failure, for example, the model should see the original change, the failure, the fix and the regression test. A later summary shouldn't outrank that evidence just because it sounds convincing.
+An engineer spots a database check that looks unnecessary. Should they delete it?
 
-## Try it
+The last time someone did, 18 customers got charged twice. I built Memory Authority so an AI working on that code could find the incident, the fix and the test before suggesting the same edit.
 
-[Open the interactive compiler](https://memory-authority.ljjones31.chatgpt.site)
+## Give it a minute
 
-The demo runs the actual public compiler against a synthetic repository history. You can see which records it selected, why it rejected others, and exactly what packet the model would receive.
+Open **Billing** and expand the records. Try **Missing records** to see a search come up empty. Then try **Private files** to see what happens when the application lacks permission.
 
-## How it works
+The billing story is fictional. The TypeScript code that chooses which records to share is running on each request. You can inspect the exact results without an AI account.
 
-1. Check the requesting client's scope.
-2. Retrieve relevant records and follow typed relationships.
-3. Prefer original evidence and handle superseded or withdrawn records.
-4. Fit the evidence into a context budget.
-5. Return a reproducible fingerprint, or abstain when the evidence isn't there.
+## Inside the project
 
-Same state + same request = same evidence packet. That doesn't make the model's eventual answer deterministic.
-
-The private system this came from held over 1.3 million encrypted memories as of August 24, 2026. The public repo contains the actual selection logic, encrypted ledger, graph, API, CLI, snapshots, tests and MCP adapter, not the private corpus.
+- [The selection code](authority/authority.ts) checks access, ranks original records and fits them into the space available.
+- [The sample history](authority/atlas.ts) connects a decision to the change, incident, repair and test.
+- [The tests](authority/authority.test.ts) check which records get through and whether the same search gives the same evidence.
 
 ## Run and test
 

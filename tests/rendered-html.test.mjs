@@ -18,9 +18,9 @@ test("server-renders the complete Memory Authority demo", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
   const html = await response.text();
   assert.match(html, /Memory Authority/);
-  assert.match(html, /Give the model evidence, not a pile of search results/);
-  assert.match(html, /Inspect one compilation end to end/);
-  assert.match(html, /synthetic public data/i);
+  assert.match(html, /What should an AI remember/);
+  assert.match(html, /Find evidence/);
+  assert.match(html, /Fictional company files/i);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
 });
 
